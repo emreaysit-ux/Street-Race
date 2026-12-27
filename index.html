@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Backstreet Grand Prix</title>
+<meta name="description" content="A 3D street racing game in six cities. Race online with friends.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Backstreet GP"><meta name="theme-color" content="#1b1d21">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5fb0'/%3E%3Cpath d='M8 6h8v8H8zM16 14h8v8h-8zM8 22h8v4H8z' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:ital,wght@0,600;0,800;0,900;1,900&display=swap">
+<style>
+/* Look: road signs over a live street. Lettering is Overpass, drawn from highway signs. --sign changes with the city. */
+:root{color-scheme:dark;--sign:#0b5fb0;--go:#19c25f;--ink:#fff;--asphalt:#1b1d21;--amber:#ffc21a;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--asphalt);color:var(--ink);font:600 16px/1.35 Overpass,"Arial Narrow",Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;min-height:44px;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+[hidden]{display:none!important}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="gl" aria-label="Race view"></canvas>
+
+<style>
+.top{position:fixed;z-index:5;top:0;left:0;right:0;display:flex;align-items:flex-start;gap:12px;padding:calc(14px + var(--st)) calc(16px + var(--sr)) 0 calc(16px + var(--sl));pointer-events:none}
+.top>*{pointer-events:auto}
+h1{margin:0;font:italic 900 clamp(24px,6.6vw,34px)/.95 Overpass,Arial,sans-serif;flex:1;text-shadow:0 2px 14px #0009;pointer-events:none}
+.cash{background:var(--amber);color:#15161a;font-weight:900;font-size:18px;padding:9px 12px 5px;border-radius:7px;white-space:nowrap}
+.ib{width:44px;height:44px;border-radius:7px;background:#15161acc;display:grid;place-items:center}
+.ib svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.panel{position:fixed;z-index:4;left:0;right:0;bottom:0;padding:0 calc(16px + var(--sr)) calc(14px + var(--sb)) calc(16px + var(--sl));display:grid;gap:10px;max-width:600px;margin:auto}
+.sign{background:var(--sign);border-radius:16px;padding:5px;box-shadow:0 10px 30px #0008;transition:background .3s}
+.sign>div{border:3px solid #fff;border-radius:12px;padding:12px 8px 10px;display:grid;grid-template-columns:36px 1fr 96px 36px;align-items:center;gap:6px}
+.sign h2{margin:0;font-weight:800;font-size:clamp(28px,8vw,38px);line-height:1;white-space:nowrap}
+.sign p{margin:3px 0 0;font-size:15px;line-height:1.25}
+.sign svg.map{width:96px;height:86px;overflow:visible}
+.arr{height:92px;font-size:0}.arr svg{width:26px;height:44px;fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.cities{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;margin:0 -16px;padding:0 16px}
+.cities button{flex:1 0 auto;padding:4px 12px 0;border-radius:7px;background:#15161acc;font-size:15px}
+.cities button[aria-pressed=true]{background:#fff;color:#15161a;font-weight:800}
+.opts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.opts button{background:#15161acc;border-radius:7px;padding:7px 4px 4px;line-height:1.15;font-weight:800;font-size:15px}
+.opts small{display:block;font-size:13px;font-weight:600;color:#c7cad1}
+.acts{display:grid;grid-template-columns:1fr 2fr;gap:8px}.opts.six{grid-template-columns:repeat(6,1fr)}.opts.six>*{grid-column:span 2}.opts.six>:nth-child(-n+2){grid-column:span 3}.acts.home{grid-template-columns:repeat(6,1fr)}.acts.home>*{grid-column:span 3}.acts.home>:nth-child(-n+2){min-height:46px;font-size:18px}.acts.three{grid-template-columns:1fr 1fr 1.4fr}
+.big{min-height:58px;border-radius:10px;background:#15161ae6;font-weight:900;font-size:21px;padding-top:5px}
+.big.go{background:var(--go);color:#04210f;font-size:28px;font-style:italic}
+.big.buy{background:var(--amber);color:#15161a}
+.big:active,.opts button:active,.ib:active{transform:scale(.97)}
+@media (min-aspect-ratio:1/1){.panel{left:auto;right:0;top:0;width:min(46vw,430px);max-width:none;margin:0;align-content:center;background:linear-gradient(90deg,#0b0c0f00,#0b0c0fb8 45%);padding-left:24px}#home .top,#garage .top,#career .top{right:min(46vw,430px)}.cities{margin:0;padding:0}}
+@media (min-aspect-ratio:1/1) and (max-height:460px){.panel{gap:6px;padding-block:8px}.sign>div{padding:5px 4px 3px}.sign h2{font-size:29px}.sign p{font-size:13px}.sign svg.map{height:66px;width:88px}.sign>div{grid-template-columns:44px 1fr 88px 44px}.arr{height:66px}.big{min-height:48px}h1{font-size:25px}}
+</style>
+<main id="home">
+  <div class="top"><h1>Backstreet<br>Grand Prix</h1><span class="cash" data-cash>$0</span><button class="ib" id="bset" aria-label="Graphics and sound"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div>
+  <div class="panel">
+    <div class="sign"><div><button class="arr" id="cprev" aria-label="Previous city"><svg viewBox="0 0 26 44"><path d="M20 6 6 22l14 16"/></svg></button><div><h2 id="cname"></h2><p id="cinfo"></p><p id="cbest"></p></div><svg class="map" id="cmap" viewBox="0 0 100 90" aria-hidden="true"></svg><button class="arr" id="cnext" aria-label="Next city"><svg viewBox="0 0 26 44"><path d="m6 6 14 16L6 38"/></svg></button></div></div>
+    <div class="cities" id="cities"></div>
+    <div class="opts six"><button id="omode"></button><button id="osky"></button><button id="olaps"></button><button id="olevel"></button><button id="otraf"></button></div>
+    <div class="acts home"><button class="big" id="bgar">Garage</button><button class="big" id="bonl">Online</button><button class="big buy" id="bcar">Career</button><button class="big go" id="brace">Race</button></div>
+  </div>
+</main>
+
+<style>
+.card{background:#15161af0;border-radius:14px;padding:12px;display:grid;gap:10px}
+.cr{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}
+.cr h2{margin:0;font-weight:900;font-style:italic;font-size:30px;line-height:1}.cr p{margin:3px 0 0;color:#c7cad1;font-size:15px}
+.cr .arr{height:52px}
+#gcars{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;margin:0 -12px;padding:0 12px}#gcars button{flex:none;background:#2b2e35;border-radius:8px;padding:8px 12px 4px;font-weight:800;font-size:15px;line-height:1.2}#gcars small{display:block;font-size:13px;font-weight:600;color:var(--amber)}#gcars button[aria-pressed=true]{background:#fff;color:#15161a}#gcars button[aria-pressed=true] small{color:#4a4d55}.gl{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;font-size:15px}.gl .sw{gap:8px}.gl .sw button{width:32px;height:32px;min-height:32px;flex:none}#gcount{margin:0;font-size:14px;color:#c7cad1;text-align:center}
+.sw{display:flex;gap:6px;justify-content:space-between}.sw button{flex:1;max-width:44px;height:44px;border-radius:50%;border:3px solid #15161a;box-shadow:0 0 0 1px #5a5e68}.sw button[aria-pressed=true]{box-shadow:0 0 0 3px #fff}
+@media (min-aspect-ratio:1/1) and (max-height:460px){#garage .card{gap:5px;padding:7px 10px}.cr .arr{height:44px}.cr h2{font-size:23px}.cr p{margin:0;font-size:13px}.sw button{height:32px;min-height:32px;max-width:32px}}
+</style>
+<section id="garage" hidden>
+  <div class="top"><h1>Garage</h1><span class="cash" data-cash>$0</span></div>
+  <div class="panel"><div class="card">
+    <div class="cr"><button class="arr" id="gprev" aria-label="Previous car"><svg viewBox="0 0 26 44"><path d="M20 6 6 22l14 16"/></svg></button><div><h2 id="gname"></h2><p id="gkind"></p></div><button class="arr" id="gnext" aria-label="Next car"><svg viewBox="0 0 26 44"><path d="m6 6 14 16L6 38"/></svg></button></div>
+    <div id="gcars"></div><div class="sw" id="gpaint"></div><div class="gl"><span id="glab"></span><div class="sw" id="gglow"></div></div><p id="gcount"></p>
+  </div><div class="acts"><button class="big" id="gback">Back</button><button class="big go" id="gbuy">Drive this</button></div></div>
+</section>
+
+<style>
+#hud{position:fixed;inset:0;z-index:3;pointer-events:none;text-shadow:0 2px 6px #000a}
+#pos{position:absolute;left:calc(16px + var(--sl));top:calc(12px + var(--st));font:italic 900 58px/.85 Overpass,Arial,sans-serif}#pos small{font-size:24px}
+#lap{position:absolute;left:calc(16px + var(--sl));top:calc(66px + var(--st));font-size:17px;font-weight:800;line-height:1.3;font-variant-numeric:tabular-nums}
+#mini{position:absolute;right:calc(12px + var(--sr));top:calc(64px + var(--st));width:124px;height:124px}
+#bpause{position:absolute;right:calc(12px + var(--sr));top:calc(12px + var(--st));pointer-events:auto}
+#bcam{position:absolute;right:calc(62px + var(--sr));top:calc(12px + var(--st));pointer-events:auto}
+#spd{position:absolute;right:calc(18px + var(--sr));bottom:calc(150px + var(--sb));text-align:right;font:italic 900 60px/.8 Overpass,Arial,sans-serif;font-variant-numeric:tabular-nums}#spd small{font-size:16px;display:block;margin-top:8px;font-style:normal;font-weight:800}
+#nit{position:absolute;right:calc(18px + var(--sr));bottom:calc(134px + var(--sb));width:150px;height:9px;background:#0009;border-radius:3px;overflow:hidden}#nit b{display:block;height:100%;width:0;background:#36c5ff}#nit.on b{background:#fff}
+.nokeys #spd{bottom:calc(168px + var(--sb))}.nokeys #nit{bottom:calc(150px + var(--sb))}
+body:not(.nokeys) #spd{bottom:46px}body:not(.nokeys) #nit{bottom:26px}
+#msg{position:absolute;left:0;right:0;top:25%;padding:0 14px;text-align:center;font:italic 900 clamp(24px,7vw,34px)/1.05 Overpass,Arial,sans-serif;opacity:0;transition:opacity .25s}#msg.on{opacity:1}
+#combo{position:absolute;left:0;right:0;top:35%;text-align:center;opacity:0;transition:opacity .2s;font-weight:800}#combo.on{opacity:1}#combo b{display:block;font:italic 900 30px/1 Overpass,Arial,sans-serif;color:var(--amber);font-variant-numeric:tabular-nums}#combo span{font-size:16px}#combo i{display:block;height:4px;max-width:120px;margin:4px auto 0;background:#fff;border-radius:2px}
+#heat{position:absolute;left:50%;top:calc(16px + var(--st));width:128px;margin-left:-64px;text-align:center;font-weight:800;font-size:14px}#heat div{height:10px;background:#0009;border-radius:3px;overflow:hidden;margin-top:2px}#heat b{display:block;height:100%;width:0;background:#ff2f2a}
+#wrong{position:absolute;left:50%;top:38%;transform:translateX(-50%);background:#e02020;border:3px solid #fff;border-radius:10px;padding:10px 18px 6px;font-weight:900;font-size:22px;text-shadow:none;white-space:nowrap}
+#lights{position:absolute;left:50%;top:22%;transform:translateX(-50%);display:flex;gap:10px;background:#121316;border-radius:16px;padding:12px;box-shadow:0 8px 24px #0009}#lights i{width:46px;height:46px;border-radius:50%;background:#2a2c31}#lights.r1 i:nth-child(1),#lights.r2 i:nth-child(-n+2),#lights.r3 i{background:#ff2a1f;box-shadow:0 0 22px #ff2a1f}#lights.g i{background:#25e06d;box-shadow:0 0 26px #25e06d}
+.tb{position:absolute;pointer-events:auto;touch-action:none;width:86px;height:98px;bottom:calc(22px + var(--sb));border-radius:18px;background:#0f10148c;border:2px solid #ffffff59;display:grid;place-items:center;text-align:center;line-height:1.15;font-weight:900;font-size:16px;text-shadow:none}
+.tb svg{width:34px;height:48px;fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.tb.on{background:#fff;color:#111}.tb.on svg{stroke:#111}
+#tl{left:calc(14px + var(--sl))}#tr{left:calc(108px + var(--sl))}#td{right:calc(108px + var(--sr))}#tn{right:calc(14px + var(--sr))}
+#tn{border-color:#36c5ff}body:not(.nokeys) .tb{display:none}
+@media (max-width:389px){.tb{width:76px}#tr{left:96px}#td{right:96px}}
+@media (min-aspect-ratio:1/1) and (max-height:460px){.nokeys #spd{right:calc(222px + var(--sr));bottom:44px;font-size:46px}.nokeys #nit{right:calc(222px + var(--sr));bottom:26px;width:110px}#mini{width:104px;height:104px}#msg{top:18%;font-size:28px}#lights{top:12%}.tb{height:88px}}
+#keys{position:absolute;left:18px;bottom:22px;font-size:14px;line-height:1.5}.nokeys #keys{display:none}
+</style>
+<section id="hud" hidden>
+  <div id="pos"></div><div id="lap"></div><canvas id="mini" width="248" height="248"></canvas>
+  <button class="ib" id="bcam" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3"/></svg></button><button class="ib" id="bpause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  <div id="msg" role="status"></div><div id="wrong" hidden>Wrong way</div><div id="lights" hidden><i></i><i></i><i></i></div>
+  <div id="combo"><b></b><span></span><i></i></div><div id="heat" hidden><span>Heat</span><div><b></b></div></div><div id="spd"><span id="kmh">0</span><small>km/h</small></div><div id="nit"><b></b></div>
+  <div id="keys">Arrows or WASD to drive<br>Space to drift, Shift for nitro<br>C camera, R reset, P pause</div>
+  <div class="tb" id="tl" role="button" aria-label="Steer left"><svg viewBox="0 0 26 44"><path d="M20 6 6 22l14 16"/></svg></div><div class="tb" id="tr" role="button" aria-label="Steer right"><svg viewBox="0 0 26 44"><path d="m6 6 14 16L6 38"/></svg></div>
+  <div class="tb" id="td" role="button">Drift<br>Brake</div><div class="tb" id="tn" role="button">Nitro</div>
+</section>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:16px;background:#0b0c0fd9;overflow:auto}
+.sheet>div{width:min(100%,440px);display:grid;gap:12px}
+.sheet h2,.sheet .sign h2{margin:0 0 6px;font:italic 900 34px/1.05 Overpass,Arial,sans-serif;white-space:normal}
+.sheet .sign>div{display:block;padding:12px 14px 8px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td{padding:6px 4px 3px;border-top:1px solid #ffffff40}td:first-child{width:32px;font-weight:900}td:last-child{text-align:right}tr:first-child td{border:0}tr.me{background:#fff;color:#15161a}
+.pay{display:flex;justify-content:space-between;font-size:18px;font-weight:800;margin:0}
+#load{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:var(--asphalt);font:italic 900 32px/1.1 Overpass,Arial,sans-serif;text-align:center;transition:opacity .35s;padding:20px}#load.out{opacity:0;pointer-events:none}
+#load i{display:block;width:180px;height:14px;margin:18px auto 0;background:repeating-linear-gradient(90deg,#fff 0 30px,#0000 30px 60px);animation:ln .5s linear infinite}@keyframes ln{to{background-position:-60px 0}}
+@media (max-height:460px){.sheet>div{gap:6px}.sheet h2{font-size:28px}td{padding:3px 4px 1px;font-size:14px}.sheet .big{min-height:46px}}
+</style>
+<style>
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.tg button{background:#15161af0;border-radius:8px;padding:9px 12px 5px;text-align:left;font-weight:800;font-size:15px;line-height:1.2;min-height:52px}.tg button::after{content:"Off";display:block;font-weight:600;font-size:13px;color:#aeb2bb}.tg button[aria-pressed=true]::after{content:"On";color:var(--go)}.tg button:disabled{opacity:.4}#gqual{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;font-size:18px}#gqual::after{display:none}#gq{color:var(--amber)}
+</style>
+<style>
+#online .card{max-height:calc(100% - 0px);overflow:auto;touch-action:pan-y}#online .big:disabled{background:#2b2e35;color:#aeb2bb}
+#online label{font-weight:800;font-size:15px}#online input{width:100%;height:46px;margin-top:4px;border:0;border-radius:8px;background:#fff;color:#15161a;font:800 17px Overpass,Arial,sans-serif;padding:4px 12px 0;user-select:text;-webkit-user-select:text}
+#olist{display:grid;gap:6px;max-height:150px;overflow:auto;touch-action:pan-y}#olist p{margin:0;color:#c7cad1;font-size:15px}#olist button{display:flex;justify-content:space-between;gap:10px;align-items:center;background:#2b2e35;border-radius:8px;padding:6px 12px 2px;text-align:left}#olist b,#rlist b{font-weight:800}#olist span,#rlist span{color:#c7cad1;font-size:14px}
+.jr{display:grid;grid-template-columns:1fr 110px;gap:8px}.jr button{background:#2b2e35;border-radius:8px;font-weight:800;padding-top:4px}#ocode{text-transform:uppercase;letter-spacing:.12em}#ocreate{width:100%}
+#onote{margin:0;background:var(--amber);color:#15161a;border-radius:8px;padding:9px 12px 6px;font-size:15px}
+#oroom .sign>div{grid-template-columns:1fr 96px;padding:8px 8px 6px 14px}#rcode{letter-spacing:.1em}#oroom,#olob{display:grid;gap:10px}#oroom svg.map{height:70px}
+#rlist{display:grid;gap:2px}#rlist div{display:grid;grid-template-columns:18px 1fr auto;gap:10px;align-items:center;padding:5px 2px 3px;border-bottom:1px solid #34373f}#rlist b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rlist i{width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 1px #5a5e68;margin-top:-3px}
+#online .opts{grid-template-columns:repeat(3,1fr)}#online .opts button{background:#2b2e35}#online .opts button:disabled{background:#202228;color:#d5d8de}
+#nstart{font-size:21px;line-height:1.05}#nhelp{margin:0;font-size:14px;color:#c7cad1}claude-share{display:block}claude-share button,#ninv{width:100%;background:#2b2e35;border-radius:8px;font-weight:800;padding-top:4px}
+@media (min-aspect-ratio:1/1) and (max-height:460px){#online .panel{align-content:start;overflow:auto;touch-action:pan-y;height:100%}#online .card{gap:6px}}
+</style>
+<section id="online" hidden>
+  <div class="top"><h1>Online</h1></div>
+  <div class="panel"><div class="card">
+    <div id="olob"><label>Your name<input id="nick" maxlength="14" autocomplete="off"></label><div id="olist"></div><div class="jr"><input id="ocode" maxlength="4" placeholder="Room code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="ojoin">Join</button></div></div>
+    <div id="oroom" hidden><div class="sign"><div><div><p>Room code</p><h2 id="rcode"></h2><p id="rcity"></p></div><svg class="map" id="rmap" viewBox="0 0 100 90" aria-hidden="true"></svg></div></div><div id="rlist"></div><div class="opts"><button id="ncity"></button><button id="nmode"></button><button id="nsky"></button><button id="nlaps"></button><button id="nbots"></button><button id="ntraf"></button></div></div>
+    <button id="ninv" hidden>Invite friends</button>
+    <p id="nhelp">Friends need a Claude account and an invitation from Share. Then they open the game and join with the code.</p><p id="onote" role="status" hidden></p>
+  </div>
+  <div class="acts" data-l><button class="big" id="oback">Back</button><button class="big go" id="ocreate">Create race</button></div>
+  <div class="acts three" data-r><button class="big" id="nleave">Leave</button><button class="big" id="ncar"></button><button class="big go" id="nstart">Start race</button></div></div>
+</section>
+<style>
+.stars{display:inline-flex;gap:3px}.stars svg{width:22px;height:22px;fill:#ffffff2e;stroke:none}.stars svg.on{fill:var(--amber)}#rstars{display:flex;justify-content:center;gap:8px;margin:2px 0 8px}#rstars[hidden]{display:none}#rstars svg{width:46px;height:46px}
+#clist{max-height:min(58vh,560px);overflow-y:auto;touch-action:pan-y;display:grid;gap:12px;overscroll-behavior:contain;border-radius:14px}#clist h3{margin:0 0 6px;font-size:18px;font-weight:900;display:flex;justify-content:space-between}#clist h3 span{font-size:15px;font-weight:600}
+.day,.cc{border-radius:12px;padding:12px 10px 10px;background:#15161af0}.cc{background:var(--c)}.cc.lock{background:#2b2e35;color:#b7bbc4}.cc.lock h3{margin:0}
+.cc button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:#0000003d;border-radius:8px;padding:8px 10px 5px;margin-top:6px}.cc button b{display:block;font-weight:800;line-height:1.15}.cc button small{font-size:14px}.cc .stars{flex:none}
+.day div{position:relative;display:flex;justify-content:space-between;padding:7px 10px 4px;background:#2b2e35;border-radius:6px;margin-top:5px;font-size:15px;overflow:hidden}.day i{position:absolute;inset:0 auto 0 0;background:#3f5b8f}.day span,.day b{position:relative}.day .done i{background:#1b8a4b}
+@media (min-aspect-ratio:1/1){#clist{max-height:72vh}}@media (min-aspect-ratio:1/1) and (max-height:460px){#home .cities{display:none}.acts.home>:nth-child(-n+2){min-height:40px}.gl{font-size:13px}#gcount{display:none}#combo{top:30%}}
+</style>
+<section id="career" hidden><div class="top"><h1>Career</h1><span class="cash" data-cash>$0</span></div><div class="panel"><p style="margin:0;font-weight:800;font-size:18px;text-shadow:0 2px 6px #000a" id="ctotal"></p><div id="clist"></div><button class="big" id="cback">Back</button></div></section>
+<section class="sheet" id="settings" hidden><div><h2>Graphics</h2><div class="tg"><button id="gqual">Quality <span id="gq"></span></button><button data-g="bloom">Emissive bloom</button><button data-g="volume">Volumetric light</button><button data-g="reflect">Planar reflections</button><button data-g="coat">Clear coat paint</button><button data-g="grade">Colour grading</button><button data-g="wetAll">Wet roads everywhere</button><button data-snd>Sound</button><button data-mus>Music</button></div><button class="big go" id="gclose">Done</button></div></section>
+<section class="sheet" id="pause" hidden><div><h2>Paused</h2><button class="big go" id="presume">Resume</button><button class="big" id="prestart">Restart race</button><button class="big" id="pquit">Quit to city menu</button></div></section>
+<section class="sheet" id="results" hidden><div><div class="sign"><div><h2 id="rtitle"></h2><div class="stars" id="rstars" hidden></div><table id="rtab"></table></div></div><p class="pay"><span id="rnote"></span><span id="rpay"></span></p><button class="big go" id="rnext">Next city</button><div class="acts" style="grid-template-columns:1fr 1fr"><button class="big" id="ragain">Race again</button><button class="big" id="rmenu">Menu</button></div></div></section>
+<div id="load"><div><span id="ltext">Backstreet Grand Prix</span><i></i></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="cities.js"></script><script src="post.js"></script><script src="cars.js"></script><script src="online.js"></script><script src="net.js"></script><script src="world.js"></script><script src="audio.js"></script><script src="game.js"></script>
+</body></html>
